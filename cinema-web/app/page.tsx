@@ -3,11 +3,12 @@
 // app/page.tsx
 // Next.js (App Router) + Tailwind CSS — dark + orange dashboard home page
 // Sidebar, search + categories, hero, popular movies, continue watching,
-// interactive seat picker and running shows.
+// interactive seat picker and running showcs.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+
 
 /* ------------------------------------------------------------------ */
 /* Mock data — replace with your API / database later                  */
@@ -97,8 +98,32 @@ export default function HomePage() {
   const [tab, setTab] = useState<"now" | "soon">("now");
   const [cinemaFilter, setCinemaFilter] = useState(CINEMAS[0]);
   const [lang, setLang] = useState<"EN" | "KH">("EN");
-  // TODO: replace with the logged-in user from your auth (null = signed out)
-  const [user] = useState<{ name: string; email: string } | null>(null);
+  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+
+useEffect(() => {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+
+  fetch(`${process.env.NEXT_PUBLIC_API_URL}/user`, {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => setUser(data))
+    .catch(() => setUser(null));
+}, []);
+
+const handleLogout = () => {
+  const token = localStorage.getItem("token");
+  localStorage.removeItem("token");
+  setUser(null);
+
+  if (token) {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/logout`, {
+      method: "POST",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }).catch(() => {});
+  }
+};
 
   const todaysShowtimes = SHOWTIMES.filter(
     (s) =>
@@ -119,6 +144,7 @@ export default function HomePage() {
   const visibleMovies = showAll ? movies : movies.slice(0, 4);
 
   return (
+    
     <div className="relative min-h-screen bg-[#0c0c0e] text-white">
       {/* Ambient orange glow */}
       <div className="pointer-events-none fixed -left-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-orange-500/10 blur-[140px]" />
@@ -146,13 +172,16 @@ export default function HomePage() {
         </Link>
 
         <nav className="space-y-1.5">
-          {NAV.map((item) => {
+          {NAV.filter((item) => item.label !== "Logout" || user).map((item) => {
             const active = item.label === "Home";
             return (
               <Link
                 key={item.label}
                 href={item.href}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (item.label === "Logout") handleLogout();
+                  }}
                 className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
                   active
                     ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-[0_4px_20px_rgba(249,115,22,0.35)]"
