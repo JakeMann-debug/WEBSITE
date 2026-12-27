@@ -5,6 +5,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { apiPost } from "@/lib/api";
 
 type FormState = {
   fullName: string;
@@ -31,6 +32,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
   const [success, setSuccess] = useState(false);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -54,16 +56,25 @@ export default function RegisterPage() {
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) return;
-
     setLoading(true);
-    try {
-      // TODO: replace with your real API route, e.g. /api/auth/register
-      await new Promise((r) => setTimeout(r, 1200));
-      setSuccess(true);
-    } finally {
-      setLoading(false);
-    }
+    setServerError("");
+try {
+  const data = await apiPost("/register", {
+    name: form.fullName,
+    email: form.email,
+    phone: form.phone,
+    password: form.password,
+    password_confirmation: form.confirmPassword,
+  });
+  localStorage.setItem("token", data.token);
+  setSuccess(true);
+} catch (err) {
+  setServerError(err instanceof Error ? err.message : "Something went wrong");
+} finally {
+  setLoading(false);
+}
   };
+  
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0c0c0e] px-4 py-10">
@@ -200,7 +211,7 @@ export default function RegisterPage() {
               </label>
               {errors.agree && <p className="mt-1.5 text-xs text-red-400">{errors.agree}</p>}
             </div>
-
+            {serverError && <p className="text-sm text-red-400">{serverError}</p>}
             <button
               type="submit"
               disabled={loading}
