@@ -70,6 +70,7 @@ try {
   setSuccess(true);
 } catch (err) {
   setServerError(err instanceof Error ? err.message : "Something went wrong");
+  console.error(err);
 } finally {
   setLoading(false);
 }

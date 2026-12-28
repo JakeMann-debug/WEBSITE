@@ -27,6 +27,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState("");
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -48,14 +49,31 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      // TODO: replace with your real API route, e.g. /api/auth/login
-      // const res = await fetch("/api/auth/login", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(form),
-      // });
-      // if (!res.ok) throw new Error("Invalid email or password");
-      await new Promise((r) => setTimeout(r, 1200));
+      const res = await fetch("http://localhost:8000/api/login",
+        {
+          method: "POST",
+          headers:{
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify(form)
+        }
+      )
+      const data = await res.json();
+
+      if(!res.ok){
+        setErrors({
+          form: data.message ?? "something went wrong"
+        });
+        console.log(data);
+        return;
+      }
+
+      localStorage.setItem("auth_token", data.token);
+
+      setSuccess("Login successfull! Welcome! "+data.name);
+
+      console.log( "logged user in." ,data.name);
 
       router.push("/"); // redirect after login
     } catch (err) {
