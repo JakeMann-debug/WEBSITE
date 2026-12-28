@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Http\Controllers\Api\MovieController;
-
+use App\Http\Controllers\ShowtimeController;
 
 // Login and Register route
 Route::post('/register', [AuthController::class, 'register']);
@@ -15,7 +15,15 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanc
 
 // Movie API route
 Route::get('/movies', [MovieController::class, 'index']);
+
 Route::get('/movies/{movie}', [MovieController::class, 'show']);
+
+Route::get('/movies/{movie}/showtimes', [ShowtimeController::class, 'index']);
+
+
+
+
+// ot dg
 Route::get('/user', function (Request $request){
   return $request->user();
 })->middleware('auth:sanctum');
