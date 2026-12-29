@@ -8,15 +8,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import PosterImage from "@/components/PosterImage";
-import {
-  CINEMAS,
-  MOVIES,
-  PRICE,
-  backdropOf,
-  getMovie,
-  getShowtimes,
-  posterOf,
-} from "@/lib/movies";
+import { CINEMAS, PRICE, backdropOf, getShowtimes, posterOf } from "@/lib/movies";
+import { useMovies } from "@/lib/movieApi";
 
 /* ------------------------------------------------------------------ */
 /* Date helpers                                                        */
@@ -73,7 +66,8 @@ function toMinutes(t: string) {
 
 export default function MovieDetailsPage() {
   const params = useParams<{ id: string }>();
-  const movie = getMovie(Number(params.id));
+  const { movies, loading, error } = useMovies();
+  const movie = movies.find((m) => m.id === Number(params.id));
 
   // Dates are built after mount so server and browser never disagree about "today"
   const [days, setDays] = useState<Day[]>([]);
@@ -99,6 +93,14 @@ export default function MovieDetailsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [trailerOpen]);
 
+  if (loading || error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0c0c0e] px-4 text-sm text-white/60">
+        {error || "Loading movie…"}
+      </div>
+    );
+  }
+
   if (!movie) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0c0c0e] px-4 text-center text-white">
@@ -120,7 +122,7 @@ export default function MovieDetailsPage() {
   const selectedDay = days[dayIdx];
   const nowMinutes = now ? now.getHours() * 60 + now.getMinutes() : 0;
   const fromPrice = Math.min(...getShowtimes(movie.id).map((g) => PRICE[g.format]));
-  const more = MOVIES.filter((m) => m.status === "now" && m.id !== movie.id).slice(0, 4);
+  const more = movies.filter((m) => m.status === "now" && m.id !== movie.id).slice(0, 4);
 
   return (
     <div className="relative min-h-screen bg-[#0c0c0e] text-white">
@@ -177,9 +179,6 @@ export default function MovieDetailsPage() {
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded border border-white/25 px-2 py-0.5 text-[11px] font-semibold text-white/80">
-                  {movie.ageRating}
-                </span>
                 {movie.genres.map((g) => (
                   <span key={g} className="rounded-full bg-white/10 px-3 py-0.5 text-[11px] text-white/70">
                     {g}
@@ -193,7 +192,6 @@ export default function MovieDetailsPage() {
               </div>
 
               <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{movie.title}</h1>
-              <p className="mt-2 text-sm italic text-white/60">{movie.tagline}</p>
 
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/70">
                 {!isSoon && (
@@ -206,8 +204,6 @@ export default function MovieDetailsPage() {
                   <Icon name="clock" className="h-4 w-4 text-white/40" />
                   {movie.duration}
                 </span>
-                <span>{movie.language}</span>
-                <span className="text-white/40">Subtitles: {movie.subtitles}</span>
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
@@ -265,29 +261,6 @@ export default function MovieDetailsPage() {
               <h2 className="text-lg font-semibold">Synopsis</h2>
               <p className="mt-3 text-sm leading-relaxed text-white/65">{movie.synopsis}</p>
 
-              <h3 className="mt-8 text-sm font-semibold text-white/80">Director</h3>
-              <p className="mt-2 text-sm text-white/60">{movie.director}</p>
-
-              <h3 className="mt-6 text-sm font-semibold text-white/80">Cast</h3>
-              <div className="mt-3 flex flex-wrap gap-3">
-                {movie.cast.map((name) => (
-                  <div
-                    key={name}
-                    className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-4"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-[11px] font-semibold">
-                      {name
-                        .replace(/\(.*?\)/g, "")
-                        .trim()
-                        .split(" ")
-                        .map((w) => w[0])
-                        .slice(0, 2)
-                        .join("")}
-                    </span>
-                    <span className="text-xs text-white/75">{name}</span>
-                  </div>
-                ))}
-              </div>
             </div>
 
             <aside className="h-fit rounded-2xl border border-white/10 bg-[#141418] p-5">
@@ -296,10 +269,6 @@ export default function MovieDetailsPage() {
                 {[
                   ["Release", movie.release],
                   ["Duration", movie.duration],
-                  ["Language", movie.language],
-                  ["Subtitles", movie.subtitles],
-                  ["Age rating", movie.ageRating],
-                  ["Studio", movie.studio],
                   ...(isSoon ? [] : [["Tickets from", `$${fromPrice}`]]),
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 border-b border-white/5 pb-3 last:border-0 last:pb-0">
@@ -495,7 +464,7 @@ export default function MovieDetailsPage() {
                   <div className="mb-2 text-4xl">🎬</div>
                   <p className="font-medium">Trailer coming soon</p>
                   <p className="mt-1 text-xs text-white/40">
-                    Paste a YouTube link in lib/movies.ts (the trailer field) to play it here.
+                    This movie has no trailer yet.
                   </p>
                 </div>
               )}
