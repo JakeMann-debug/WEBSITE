@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schedule;
 // Schedule::command('movies:sync --pages =3')->daily();
 
 
-#[Signature('movies:sync {id? : A TMDB movie ID} {--pagew=1}')]
+#[Signature('movies:sync {id? : A TMDB movie ID} {--pages=1}')]
 #[Description('Command description')]
 class SyncMovies extends Command
 {

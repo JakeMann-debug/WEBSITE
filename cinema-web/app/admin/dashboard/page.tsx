@@ -13,7 +13,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 
 /* ---------- Mock data (later this comes from Laravel) ---------- */
 
@@ -79,7 +79,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function checkAdmin(){
       // get dat token ahhh🥵🥵
-      const token = localStorage.getItem("token");
+      const token = localStorage.getItem("auth_token");
 
       // NO TOKEN???? GET OUT!!👺👺👺
       if(!token){
@@ -101,7 +101,7 @@ export default function AdminDashboard() {
         // NOT LOGGED in 
         if (response.status === 401) 
         {
-          localStorage.removeItem("token");
+          localStorage.removeItem("auth_token");
           router.replace("/login");
           return ;
         }

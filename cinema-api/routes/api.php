@@ -27,12 +27,13 @@ Route::get('/movies/{movie}/showtimes', [ShowtimeController::class, 'index']);
 
 
 
-// ot dg
-Route::get('/user', function (Request $request){
-  return $request->user();
-})->middleware('auth:sanctum');
-
-
+// User Role Route Start HERE
+Route::middleware(['auth:sanctum', 'role:user'])->prefix('user')->group(function() {
+  Route::get('/user', function (Request $request){
+    return $request->user();
+  })->middleware('auth:sanctum');
+});
+// User Route end here
 
 // Admin Route begin here
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function(){
