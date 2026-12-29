@@ -32,7 +32,7 @@ const CATEGORIES: Category[] = ["Movie", "Series", "Drama", "Animation", "Comedy
 
 const HERO = {
   id: 2,
-  title: "The most Beautiful Woman in the World",
+  title: "Website merl rg six",
   tagline: "Some silences are signals.",
   image: "/backdrops/the-quiet-orbit.jpg",
 };
@@ -81,7 +81,6 @@ const NAV = [
   { label: "Favourite", href: "/favourites", icon: "heart" },
   { label: "Notification", href: "/notifications", icon: "bell" },
   { label: "Setting", href: "/settings", icon: "sliders" },
-  { label: "Logout", href: "/login", icon: "logout" },
 ] as const;
 
 /* ------------------------------------------------------------------ */
@@ -99,7 +98,30 @@ export default function HomePage() {
   const [cinemaFilter, setCinemaFilter] = useState(CINEMAS[0]);
   const [lang, setLang] = useState<"EN" | "KH">("EN");
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [apiMovies, setApiMovies] = useState<Movie[]>([]);
 
+useEffect(() => {
+  fetch("/get_movies.json")
+    .then((res) => res.json())
+    .then((json) =>
+      setApiMovies(
+        json.data.map(
+          (m: { id: number; title: string; genres: string[]; rating: string; poster_url: string }): Movie => ({
+            id: m.id,
+            title: m.title,
+            studio: m.genres.join(", "),
+            rating: Math.round(Number(m.rating) / 2),
+            category: m.genres.includes("Animation") ? "Animation"
+              : m.genres.includes("Comedy") ? "Comedy"
+              : m.genres.includes("Drama") ? "Drama"
+              : "Movie",
+            poster: m.poster_url,
+          })
+        )
+      )
+    );
+}, []);
 useEffect(() => {
   const token = localStorage.getItem("token");
   if (!token) return;
@@ -133,13 +155,13 @@ const handleLogout = () => {
 
   const movies = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const source = tab === "now" ? POPULAR : COMING_SOON;
+    const source = tab === "now" ? apiMovies : COMING_SOON;
     return source.filter(
       (m) =>
         (category === "Movie" || m.category === category) &&
         (m.title.toLowerCase().includes(q) || m.studio.toLowerCase().includes(q))
     );
-  }, [query, category, tab]);
+  }, [query, category, tab, apiMovies]);
 
   const visibleMovies = showAll ? movies : movies.slice(0, 4);
 
@@ -172,16 +194,14 @@ const handleLogout = () => {
         </Link>
 
         <nav className="space-y-1.5">
-          {NAV.filter((item) => item.label !== "Logout" || user).map((item) => {
+          {NAV.map((item) =>  {
             const active = item.label === "Home";
             return (
               <Link
                 key={item.label}
                 href={item.href}
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (item.label === "Logout") handleLogout();
-                  }}
+                onClick={() => 
+                    setMenuOpen(false)}
                 className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
                   active
                     ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-[0_4px_20px_rgba(249,115,22,0.35)]"
@@ -264,22 +284,41 @@ const handleLogout = () => {
             </div>
 
             {user ? (
-              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-semibold">
-                  {user.name
-                    .split(" ")
-                    .map((w) => w[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </span>
-                <div className="hidden text-left sm:block">
-                  <p className="text-xs font-medium">{user.name}</p>
-                  <p className="text-[11px] text-white/40">{user.email}</p>
+              <div className="relative">
+                <button
+                    type="button"
+                    onClick={() => setAccountOpen((o) => !o)}
+                    className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-semibold">
+                      {user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                    </span>
+                    <div className="hidden text-left sm:block">
+                      <p className="text-xs font-medium">{user.name}</p>
+                      <p className="text-[11px] text-white/40">{user.email}</p>
+                    </div>
+                    <Icon name="chevron" className="h-4 w-4 text-white/40" />
+                  </button>
+
+                  {accountOpen && (
+                    <div className="absolute right-0 mt-2 w-44 rounded-xl border border-white/10 bg-[#141418] p-1.5 shadow-xl">
+                      <Link href="/my-tickets" className="block rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/5">
+                        My Tickets
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          handleLogout();
+                        }}
+                        className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-white/5"
+                      >
+                        Logout
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <Icon name="chevron" className="h-4 w-4 text-white/40" />
-              </div>
-            ) : (
+              ) : (
               <div className="flex items-center gap-2">
                 <Link
                   href="/login"
