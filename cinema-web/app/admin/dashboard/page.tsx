@@ -3,8 +3,17 @@
 // app/admin/page.tsx
 // Admin dashboard (UI only, mock data)
 
-import { useState } from "react";
+
+
+//JAM ADD  CHECK PERMISSION PHG SML 
+
+
+
+
+
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/router";
 
 /* ---------- Mock data (later this comes from Laravel) ---------- */
 
@@ -20,7 +29,7 @@ const STATS = [
   { label: "Today's bookings", value: "48", icon: "🎟️" },
   { label: "Today's revenue", value: "$312", icon: "💵" },
   { label: "Movies showing", value: "8", icon: "🎬" },
-  { label: "Seats sold", value: "126", icon: "💺" },
+  { label: "Seats sold", valuchae: "126", icon: "💺" },
 ];
 
 type Status = "Paid" | "Pending" | "Cancelled";
@@ -58,8 +67,72 @@ const CARD = "rounded-2xl border border-white/10 bg-[#141418] p-5";
 /* ---------- Page ---------- */
 
 export default function AdminDashboard() {
+
+  const router = useRouter();
+
+  const [loading, setLoading] = useState(true);
+  const [adminData, setAdminData] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
+
+  // Check admin authentication start 😍😍😍😍
+  useEffect(() => {
+    async function checkAdmin(){
+      // get dat token ahhh🥵🥵
+      const token = localStorage.getItem("token");
+
+      // NO TOKEN???? GET OUT!!👺👺👺
+      if(!token){
+        router.replace("/login");
+        return;
+      }
+      try {
+        const response = await fetch(
+            `${process.env.NEXT_ADMIN_API_URL}/dashboard`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/json",
+              }
+            }
+        );
+
+        // NOT LOGGED in 
+        if (response.status === 401) 
+        {
+          localStorage.removeItem("token");
+          router.replace("/login");
+          return ;
+        }
+
+        // LOGGED IN but not admin
+        if(response.status === 403)
+        {
+          router.replace("/");
+          return;
+        }
+
+        // OTHER THING?? ADD more if in the future 😩😩
+        if(!response.ok){
+          throw new Error( "Something went wrong");
+        }
+
+        const data = await response.json();
+        setAdminData(data);
+        
+      }catch(error)
+      {
+        console.error(error);
+      }finally {
+        setLoading(false);
+      }
+    }
+
+    checkAdmin();
+  }, [router]);
+// Check ADMIN ENDED 😭😭😭😭😭😭😭
+
 
   // Keep only bookings whose code or customer matches the search text
   const q = search.trim().toLowerCase();
@@ -67,7 +140,18 @@ export default function AdminDashboard() {
     (b) => b.code.toLowerCase().includes(q) || b.customer.toLowerCase().includes(q)
   );
 
-  return (
+  if (loading) {
+    return <p>Checking permission...</p>;
+  }
+
+  
+  // if (!adminData) {
+  //   return <p>Unable to load admin dashboard.</p>;
+  // }
+
+  if(!loading)
+  {
+    return (
     <div className="min-h-screen bg-[#0c0c0e] text-white">
       {/* Dark layer behind the menu on phones */}
       {menuOpen && (
@@ -219,4 +303,6 @@ export default function AdminDashboard() {
       </main>
     </div>
   );
+  }
+  
 }

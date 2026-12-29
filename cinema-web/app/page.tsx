@@ -101,27 +101,59 @@ export default function HomePage() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [apiMovies, setApiMovies] = useState<Movie[]>([]);
 
+// useEffect(() => {
+//   fetch("/get_movies.json")
+//     .then((res) => res.json())
+//     .then((json) =>
+//       setApiMovies(
+//         json.data.map(
+//           (m: { id: number; title: string; genres: string[]; rating: string; poster_url: string }): Movie => ({
+//             id: m.id,
+//             title: m.title,
+//             studio: m.genres.join(", "),
+//             rating: Math.round(Number(m.rating) / 2),
+//             category: m.genres.includes("Animation") ? "Animation"
+//               : m.genres.includes("Comedy") ? "Comedy"
+//               : m.genres.includes("Drama") ? "Drama"
+//               : "Movie",
+//             poster: m.poster_url,
+//           })
+//         )
+//       )
+//     );
+// }, []);
+
 useEffect(() => {
-  fetch("/get_movies.json")
-    .then((res) => res.json())
+  fetch(`${process.env.NEXT_PUBLIC_API_URL}/movies`, {
+    headers: { Accept: "application/json" },
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+      return res.json();
+    })
     .then((json) =>
       setApiMovies(
         json.data.map(
-          (m: { id: number; title: string; genres: string[]; rating: string; poster_url: string }): Movie => ({
-            id: m.id,
-            title: m.title,
-            studio: m.genres.join(", "),
-            rating: Math.round(Number(m.rating) / 2),
-            category: m.genres.includes("Animation") ? "Animation"
-              : m.genres.includes("Comedy") ? "Comedy"
-              : m.genres.includes("Drama") ? "Drama"
-              : "Movie",
-            poster: m.poster_url,
-          })
+          (m: { id: number; title: string; genres: string[] | null; rating: string; poster_url: string | null }): Movie => {
+            const genres = m.genres ?? [];
+            return {
+              id: m.id,
+              title: m.title,
+              studio: genres.join(", "),
+              rating: Math.round(Number(m.rating) / 2),
+              category: genres.includes("Animation") ? "Animation"
+                : genres.includes("Comedy") ? "Comedy"
+                : genres.includes("Drama") ? "Drama"
+                : "Movie",
+              poster: m.poster_url ?? "",
+            };
+          }
         )
       )
-    );
+    )
+    .catch((err) => console.error("Could not load movies:", err));
 }, []);
+
 useEffect(() => {
   const token = localStorage.getItem("token");
   if (!token) return;

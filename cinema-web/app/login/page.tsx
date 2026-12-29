@@ -75,7 +75,21 @@ export default function LoginPage() {
 
       console.log( "logged user in." ,data.name);
 
-      router.push("/"); // redirect after login
+      // redirect after login
+      // router.push("/");
+
+      // Could change later,
+      if(data.user.role === 'admin')
+      {
+        router.push("/admin");
+      }else if (data.user.role === 'user')
+      {
+          router.push("/");
+      }else
+      {
+        router.push("/");
+      }
+
     } catch (err) {
       setErrors({
         form: err instanceof Error ? err.message : "Something went wrong. Try again.",

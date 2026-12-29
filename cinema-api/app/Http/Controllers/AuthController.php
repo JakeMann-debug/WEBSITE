@@ -39,7 +39,16 @@ class AuthController extends Controller
 
         $token = $user->createToken('web')->plainTextToken;
 
-        return response()->json(['user' => $user, 'token' => $token]);
+        return response()->json([
+            'message' => 'Login successful',
+            'user' => [
+                'id' => $user->id,
+                'name' =>$user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+            'token' => $token,
+        ]);
     }
 
     public function logout(Request $request)
@@ -48,6 +57,4 @@ class AuthController extends Controller
 
         return response()->json(['message' => 'Logged out']);
     }
-
-
 }
