@@ -34,7 +34,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     });
 
     Route::get('/movies/search', [AdminMovieController::class, 'search']);
-    Route::post('/movies', [AdminMovieController::class, 'store']);
+    Route::post('/movies/store', [AdminMovieController::class, 'store']);
 
     Route::get('/users', function () {
         return User::all();

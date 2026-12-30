@@ -79,7 +79,7 @@ export default function AdminMoviesPage() {
     setAddingId(tmdbId);
     setMessage("");
     try {
-      await callApi("/movies", {
+      await callApi("/movies/store", {
         method: "POST",
         body: JSON.stringify({ tmdb_id: tmdbId }),
       });
