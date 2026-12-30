@@ -8,52 +8,24 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-
+import { useMovies } from "@/lib/movieApi";
+import { backdropOf, getShowtimes, posterOf } from "@/lib/movies";
 
 /* ------------------------------------------------------------------ */
-/* Mock data — replace with your API / database later                  */
-/* Put images in /public/posters/ and /public/backdrops/               */
+/* Movies come from lib/movieApi.ts. Offers, cinemas and showtime     */
+/* hours are still fake because the backend has no API for them yet.  */
 /* ------------------------------------------------------------------ */
-
-type Category = "Movie" | "Series" | "Drama" | "Animation" | "Comedy";
 
 type Movie = {
   id: number;
   title: string;
-  studio: string;
-  rating: number; // 1-5
-  category: Category;
+  studio: string; // we show the genres here
+  rating: number; // 1-5 stars
+  genres: string[];
   poster: string;
-  status?: "now" | "soon"; // defaults to "now"
-  release?: string; // shown for "soon" movies
+  status: "now" | "soon";
+  release: string;
 };
-
-const CATEGORIES: Category[] = ["Movie", "Series", "Drama", "Animation", "Comedy"];
-
-const HERO = {
-  id: 2,
-  title: "The most Beautiful Woman in the World",
-  tagline: "Some silences are signals.",
-  image: "/backdrops/the-quiet-orbit.jpg",
-};
-
-const POPULAR: Movie[] = [
-  { id: 1, title: "Someone Special", studio: "Sithy Studios", rating: 5, category: "Drama", poster: "/posters/someonespecial.PNG" },
-  { id: 2, title: "The most Beautiful Woman in the World", studio: "Sithy Studios", rating: 5, category: "Movie", poster: "/posters/vt.jpg" },
-  { id: 3, title: "Lanterns of Kampot", studio: "Mekong Films", rating: 4, category: "Drama", poster: "/posters/lanterns-of-kampot.jpg" },
-  { id: 4, title: "Cold Ledger", studio: "Gray Harbor", rating: 4, category: "Movie", poster: "/posters/cold-ledger.jpg" },
-  { id: 5, title: "Paper Skies", studio: "Origami Animation", rating: 5, category: "Animation", poster: "/posters/paper-skies.jpg" },
-  { id: 6, title: "Laugh Track", studio: "Backlot Comedy", rating: 3, category: "Comedy", poster: "/posters/laugh-track.jpg" },
-  { id: 7, title: "Haunt Season", studio: "Dark Porch", rating: 3, category: "Series", poster: "/posters/haunt-season.jpg" },
-  { id: 8, title: "Last Train to Siem Reap", studio: "Mekong Films", rating: 4, category: "Drama", poster: "/posters/last-train-to-siem-reap.jpg" },
-];
-
-const COMING_SOON: Movie[] = [
-  { id: 21, title: "Ember Kingdom", studio: "Origami Animation", rating: 0, category: "Animation", poster: "/posters/ember-kingdom.jpg", status: "soon", release: "12 Dec" },
-  { id: 22, title: "Night Shift", studio: "Gray Harbor", rating: 0, category: "Movie", poster: "/posters/night-shift.jpg", status: "soon", release: "19 Dec" },
-  { id: 23, title: "Tuk Tuk Rally", studio: "Backlot Comedy", rating: 0, category: "Comedy", poster: "/posters/tuk-tuk-rally.jpg", status: "soon", release: "26 Dec" },
-  { id: 24, title: "Silent Harbor", studio: "Mekong Films", rating: 0, category: "Drama", poster: "/posters/silent-harbor.jpg", status: "soon", release: "02 Jan" },
-];
 
 const OFFERS = [
   { id: 1, tag: "Every Tuesday", title: "Student Tuesday", desc: "Show your student ID and save on every ticket.", gradient: "from-orange-500/40 to-rose-600/30" },
@@ -62,15 +34,6 @@ const OFFERS = [
 ];
 
 const CINEMAS = ["All Cinemas", "Nitehawk Cinema", "Riverside Cinema", "Central Mall Cinema"];
-
-const SHOWTIMES = [
-  { movieId: 1, title: "Midnight Circuit", format: "2D", cinema: "Nitehawk Cinema", poster: "/posters/midnight-circuit.jpg", times: ["10:30 AM", "01:15 PM", "04:00 PM", "07:30 PM"] },
-  { movieId: 1, title: "Midnight Circuit", format: "2D", cinema: "Riverside Cinema", poster: "/posters/midnight-circuit.jpg", times: ["11:00 AM", "02:00 PM", "08:15 PM"] },
-  { movieId: 2, title: "The Quiet Orbit", format: "3D", cinema: "Nitehawk Cinema", poster: "/posters/the-quiet-orbit.jpg", times: ["12:00 PM", "03:30 PM", "07:15 PM"] },
-  { movieId: 5, title: "Paper Skies", format: "2D", cinema: "Central Mall Cinema", poster: "/posters/paper-skies.jpg", times: ["10:30 AM", "01:00 PM", "03:45 PM"] },
-  { movieId: 4, title: "Cold Ledger", format: "3D", cinema: "Riverside Cinema", poster: "/posters/cold-ledger.jpg", times: ["04:00 PM", "07:00 PM", "10:00 PM"] },
-  { movieId: 3, title: "Lanterns of Kampot", format: "2D", cinema: "Central Mall Cinema", poster: "/posters/lanterns-of-kampot.jpg", times: ["02:00 PM", "05:00 PM", "08:30 PM"] },
-];
 
 const NAV = [
   { label: "Home", href: "/", icon: "home" },
@@ -81,7 +44,7 @@ const NAV = [
   { label: "Favourite", href: "/favourites", icon: "heart" },
   { label: "Notification", href: "/notifications", icon: "bell" },
   { label: "Setting", href: "/settings", icon: "sliders" },
-  { label: "Logout", href: "/login", icon: "logout" },
+  
 ] as const;
 
 /* ------------------------------------------------------------------ */
@@ -91,17 +54,17 @@ const NAV = [
 export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<Category>("Movie");
+  const [category, setCategory] = useState("All");
   const [showAll, setShowAll] = useState(false);
   const [favHero, setFavHero] = useState(false);
   const [formatFilter, setFormatFilter] = useState("All");
   const [tab, setTab] = useState<"now" | "soon">("now");
   const [cinemaFilter, setCinemaFilter] = useState(CINEMAS[0]);
   const [lang, setLang] = useState<"EN" | "KH">("EN");
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
-
+  const [user, setUser] = useState<{ name: string; email: string; role?: string } | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
 useEffect(() => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("auth_token");
   if (!token) return;
 
   fetch(`${process.env.NEXT_PUBLIC_API_URL}/user`, {
@@ -113,8 +76,8 @@ useEffect(() => {
 }, []);
 
 const handleLogout = () => {
-  const token = localStorage.getItem("token");
-  localStorage.removeItem("token");
+  const token = localStorage.getItem("auth_token");
+  localStorage.removeItem("auth_token");
   setUser(null);
 
   if (token) {
@@ -125,7 +88,24 @@ const handleLogout = () => {
   }
 };
 
-  const todaysShowtimes = SHOWTIMES.filter(
+  // Real movies from the backend (or the fake file)
+  const { movies: allMovies, loading, error } = useMovies();
+
+  // Filter buttons are built from the genres the movies really have
+  const categories = ["All", ...Array.from(new Set(allMovies.flatMap((m) => m.genres))).slice(0, 6)];
+
+  // Big banner: the first movie that is showing now
+  const hero = allMovies.find((m) => m.status === "now");
+
+  // Showtime hours are fake, but the titles and posters are real
+  const showtimes = allMovies
+    .filter((m) => m.status === "now")
+    .slice(0, 4)
+    .flatMap((m) =>
+      getShowtimes(m.id).map((g) => ({ ...g, movieId: m.id, title: m.title, poster: posterOf(m) }))
+    );
+
+  const todaysShowtimes = showtimes.filter(
     (s) =>
       (cinemaFilter === CINEMAS[0] || s.cinema === cinemaFilter) &&
       (formatFilter === "All" || s.format === formatFilter)
@@ -133,13 +113,26 @@ const handleLogout = () => {
 
   const movies = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const source = tab === "now" ? POPULAR : COMING_SOON;
-    return source.filter(
-      (m) =>
-        (category === "Movie" || m.category === category) &&
-        (m.title.toLowerCase().includes(q) || m.studio.toLowerCase().includes(q))
-    );
-  }, [query, category, tab]);
+    return allMovies
+      .filter(
+        (m) =>
+          m.status === tab &&
+          (category === "All" || m.genres.includes(category)) &&
+          m.title.toLowerCase().includes(q)
+      )
+      .map(
+        (m): Movie => ({
+          id: m.id,
+          title: m.title,
+          studio: m.genres.join(", "),
+          rating: Math.round(m.score / 2),
+          genres: m.genres,
+          poster: posterOf(m),
+          status: m.status,
+          release: m.release,
+        })
+      );
+  }, [allMovies, query, category, tab]);
 
   const visibleMovies = showAll ? movies : movies.slice(0, 4);
 
@@ -172,16 +165,14 @@ const handleLogout = () => {
         </Link>
 
         <nav className="space-y-1.5">
-          {NAV.filter((item) => item.label !== "Logout" || user).map((item) => {
+          {NAV.map((item) =>  {
             const active = item.label === "Home";
             return (
               <Link
                 key={item.label}
                 href={item.href}
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (item.label === "Logout") handleLogout();
-                  }}
+                onClick={() => 
+                    setMenuOpen(false)}
                 className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
                   active
                     ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-[0_4px_20px_rgba(249,115,22,0.35)]"
@@ -225,7 +216,7 @@ const handleLogout = () => {
             </div>
 
             <div className="order-last flex w-full gap-2 overflow-x-auto pb-1 lg:order-none lg:w-auto lg:pb-0">
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -264,22 +255,48 @@ const handleLogout = () => {
             </div>
 
             {user ? (
-              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-semibold">
-                  {user.name
-                    .split(" ")
-                    .map((w) => w[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </span>
-                <div className="hidden text-left sm:block">
-                  <p className="text-xs font-medium">{user.name}</p>
-                  <p className="text-[11px] text-white/40">{user.email}</p>
+              <div className="relative">
+                <button
+                    type="button"
+                    onClick={() => setAccountOpen((o) => !o)}
+                    className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-semibold">
+                      {user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                    </span>
+                    <div className="hidden text-left sm:block">
+                      <p className="text-xs font-medium">{user.name}</p>
+                      <p className="text-[11px] text-white/40">{user.email}</p>
+                    </div>
+                    <Icon name="chevron" className="h-4 w-4 text-white/40" />
+                  </button>
+
+                  {accountOpen && (
+                    
+                    <div className="absolute right-0 mt-2 w-44 rounded-xl border border-white/10 bg-[#141418] p-1.5 shadow-xl">
+                      {user.role === "admin" && (
+                        <Link href="/admin/dashboard" className="block rounded-lg px-3 py-2 text-sm text-orange-400 hover:bg-white/5">
+                          Admin Dashboard
+                        </Link>
+                      )}
+                      <Link href="/my-tickets" className="block rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/5">
+                        My Tickets
+                        
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          handleLogout();
+                        }}
+                        className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-white/5"
+                      >
+                        Logout
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <Icon name="chevron" className="h-4 w-4 text-white/40" />
-              </div>
-            ) : (
+              ) : (
               <div className="flex items-center gap-2">
                 <Link
                   href="/login"
@@ -303,54 +320,49 @@ const handleLogout = () => {
           {/* ---------- Left column ---------- */}
           <div className="min-w-0 space-y-8">
             {/* Hero */}
-            <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#141418]">
-              <div className="relative h-60 sm:h-72 lg:h-80">
-                <PosterImage
-                  src={HERO.image}
-                  alt={HERO.title}
-                  sizes="(min-width: 1280px) 60vw, 100vw"
-                  priority
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-transparent to-transparent" />
+            {hero && (
+              <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#141418]">
+                <div className="relative h-60 sm:h-72 lg:h-80">
+                  <PosterImage
+                    src={backdropOf(hero)}
+                    alt={hero.title}
+                    sizes="(min-width: 1280px) 60vw, 100vw"
+                    priority
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-transparent to-transparent" />
 
-                <button
-                  type="button"
-                  onClick={() => setFavHero((f) => !f)}
-                  aria-label="Add to favourites"
-                  className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-lg border backdrop-blur-md transition ${
-                    favHero
-                      ? "border-orange-400/50 bg-orange-500/30 text-orange-400"
-                      : "border-white/15 bg-black/40 text-white/80 hover:text-orange-400"
-                  }`}
-                >
-                  <Icon name="heart" className="h-5 w-5" fill={favHero} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setFavHero((f) => !f)}
+                    aria-label="Add to favourites"
+                    className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-lg border backdrop-blur-md transition ${
+                      favHero
+                        ? "border-orange-400/50 bg-orange-500/30 text-orange-400"
+                        : "border-white/15 bg-black/40 text-white/80 hover:text-orange-400"
+                    }`}
+                  >
+                    <Icon name="heart" className="h-5 w-5" fill={favHero} />
+                  </button>
 
-                <div className="absolute bottom-0 left-0 right-0 flex flex-col gap-4 p-5 sm:p-6">
-                  <div>
-                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{HERO.title}</h1>
-                    <p className="mt-1 text-sm text-white/60">{HERO.tagline}</p>
-                  </div>
-                  <div className="flex gap-2.5">
-                    <Link
-                      href={`/movies/${HERO.id}`}
-                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 px-6 py-3 text-sm font-semibold text-black shadow-[0_4px_20px_rgba(249,115,22,0.4)] transition hover:brightness-110"
-                    >
-                      Book Tickets
-                      <Icon name="ticket" className="h-4 w-4" />
-                    </Link>
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/40 px-5 py-3 text-sm font-medium text-white/90 backdrop-blur-md transition hover:border-orange-400/50 hover:text-orange-300"
-                    >
-                      <Icon name="play" className="h-3.5 w-3.5" fill />
-                      Watch Trailer
-                    </button>
+                  <div className="absolute bottom-0 left-0 right-0 flex flex-col gap-4 p-5 sm:p-6">
+                    <div>
+                      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{hero.title}</h1>
+                      <p className="mt-1 text-sm text-white/60">{hero.genres.join(" · ")}</p>
+                    </div>
+                    <div className="flex gap-2.5">
+                      <Link
+                        href={`/movies/${hero.id}`}
+                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 px-6 py-3 text-sm font-semibold text-black shadow-[0_4px_20px_rgba(249,115,22,0.4)] transition hover:brightness-110"
+                      >
+                        Book Tickets
+                        <Icon name="ticket" className="h-4 w-4" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            )}
 
             {/* Popular */}
             <section>
@@ -405,6 +417,9 @@ const handleLogout = () => {
                   </button>
                 </div>
               </div>
+
+              {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
+              {loading && <p className="mb-3 text-sm text-white/50">Loading movies…</p>}
 
               {visibleMovies.length === 0 ? (
                 <div className="rounded-xl border border-white/10 bg-white/[0.03] p-10 text-center text-sm text-white/50">

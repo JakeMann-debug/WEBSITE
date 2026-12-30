@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
+import { apiPost } from "@/lib/api";
 type FormState = {
   email: string;
   password: string;
@@ -71,11 +71,25 @@ export default function LoginPage() {
 
       localStorage.setItem("auth_token", data.token);
 
-      setSuccess("Login successfull! Welcome! "+data.name);
+      setSuccess("Login successfull! Welcome! "+data.user.name);
 
-      console.log( "logged user in." ,data.name);
+      console.log( "logged user in." ,data.user.name);
 
-      router.push("/"); // redirect after login
+      // redirect after login
+      // router.push("/");
+
+      // Could change later,
+      if(data.user.role === 'admin')
+      {
+        router.push("/admin/dashboard");
+      }else if (data.user.role === 'user')
+      {
+          router.push("/");
+      }else
+      {
+        router.push("/");
+      }
+
     } catch (err) {
       setErrors({
         form: err instanceof Error ? err.message : "Something went wrong. Try again.",

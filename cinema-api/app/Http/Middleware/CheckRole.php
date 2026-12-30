@@ -27,7 +27,7 @@ class CheckRole
             ], 401);
         }
 
-        if(!in_array($user->roles, $roles)) {
+        if(!in_array($user->role, $roles)) {
             return response()->json([
                 'message' => 'You do not have permission'
             ], 403);

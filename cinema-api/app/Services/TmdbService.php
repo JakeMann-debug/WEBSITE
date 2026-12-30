@@ -28,4 +28,31 @@ class TmdbService
             ->throw()
             ->json();
     }
+    public function search(string $query):array{
+        return $this->client()
+        ->get('search/movie', ['query'=> $query])
+        ->json('results');
+    }
+    public function import(int $id): \App\Models\Movie
+    {
+        $d = $this->details($id);
+
+        $trailer = collect($d['videos']['results'] ?? [])
+        ->first(fn ($v) => $v['site'] === 'YouTube' && $v['type'] === 'Trailer');
+
+        return \App\Models\Movie::updateOrCreate(
+            ['tmdb_id' => $d['id']],
+            [
+                'title'         => $d['title'],
+                'overview'      => $d['overview'],
+                'poster_path'   => $d['poster_path'],
+                'backdrop_path' => $d['backdrop_path'],
+                'release_date'  => $d['release_date'] ?: null,
+                'runtime'       => $d['runtime'],
+                'rating'        => $d['vote_average'],
+                'genres'        => collect($d['genres'])->pluck('name')->all(),
+                'trailer_key'   => $trailer['key'] ?? null
+            ]
+        );
+    }
 }

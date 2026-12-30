@@ -5,8 +5,14 @@ namespace App\Console\Commands;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schedule;
 
-#[Signature('movies:sync')]
+
+//    DAILY UPDATE
+// Schedule::command('movies:sync --pages =3')->daily();
+
+
+#[Signature('movies:sync {id? : A TMDB movie ID} {--pages=1}')]
 #[Description('Command description')]
 class SyncMovies extends Command
 {
@@ -15,7 +21,12 @@ class SyncMovies extends Command
      */
     public function handle(\App\Services\TmdbService $tmdb)
 {
-    foreach ($tmdb->nowPlaying() as $item) {
+    $items = $this->argument('id') 
+    ? [['id' => (int) $this->argument('id')]] 
+    : collect(range(1, (int) $this->option('pages')))
+    ->flatMap(fn ($page) => $tmdb->nowPlaying($page))
+    ->all();
+    foreach ($items as $item) {
         $d = $tmdb->details($item['id']);
 
         $trailer = collect($d['videos']['results'] ?? [])

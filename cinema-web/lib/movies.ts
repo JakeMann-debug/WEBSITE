@@ -1,10 +1,10 @@
-// lib/movies.ts
-// Shared mock data for movie pages. Replace with your API / database later.
-// Put images in /public/posters/<slug>.jpg and /public/backdrops/<slug>.jpg
-
+// file tuk jorl te ignore tv 🗿🗿🗿
+import data from "./get_movies.json";
 export type Format = "2D" | "3D";
 
 export type Movie = {
+  poster?: string;    // ? means "optional"
+  backdrop?: string;
   id: number;
   slug: string;
   title: string;
@@ -30,10 +30,10 @@ export const CINEMAS = ["Nitehawk Cinema", "Riverside Cinema", "Central Mall Cin
 
 export const PRICE: Record<Format, number> = { "2D": 6, "3D": 8 };
 
-export const posterOf = (m: Pick<Movie, "slug">) => `/posters/${m.slug}.jpg`;
-export const backdropOf = (m: Pick<Movie, "slug">) => `/backdrops/${m.slug}.jpg`;
+export const posterOf = (m: { slug: string; poster?: string }) => m.poster ?? `/posters/${m.slug}.jpg`;
+export const backdropOf = (m: { slug: string; backdrop?: string }) => m.backdrop ?? `/backdrops/${m.slug}.jpg`;
 
-export const MOVIES: Movie[] = [
+export const OLD_MOVIES: Movie[] = [
   {
     id: 1,
     slug: "midnight-circuit",
@@ -57,10 +57,10 @@ export const MOVIES: Movie[] = [
   {
     id: 2,
     slug: "the-quiet-orbit",
-    title: "The Most Beautiful Woman in the World",
-    tagline: "Unrequired love is the loudest signal.",
+    title: "japan six 2k2sex",
+    tagline: "rg kdav saj",
     synopsis:
-      "When you love someone who doesn't love you back, the universe can feel like a very quiet place. But when a lonely astronomer discovers a mysterious signal from deep space, she finds herself on a journey that will change her life forever.",
+      "merl hx khg mg",
     genres: ["Sci-Fi", "Drama"],
     score: 10,
     duration: "2h 31m",
@@ -276,6 +276,30 @@ export const MOVIES: Movie[] = [
     trailer: "",
   },
 ];
+const apiMovies = data.data.map((m): Movie => ({
+  id: m.id,
+  slug: `movie-${m.id}`,
+  title: m.title,
+  poster: m.poster_url,
+  backdrop: m.backdrop_url,
+  tagline: "",
+  synopsis: m.overview,
+  genres: m.genres,
+  score: Number(m.rating),
+  duration: `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m`,
+  release: m.release_date.slice(0, 10),
+  trailer: m.trailer_url ?? "",
+  status: "now",
+  // The data doesn't have these yet
+  ageRating: "N/A",
+  language: "N/A",
+  subtitles: "N/A",
+  studio: "N/A",
+  director: "N/A",
+  cast: [],
+}));
+
+export const MOVIES: Movie[] = [...apiMovies, ...OLD_MOVIES.filter((m) => m.status === "soon")];
 
 const SHOWTIMES: Record<number, ShowGroup[]> = {
   1: [
