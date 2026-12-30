@@ -1,6 +1,6 @@
 "use client";
 
-// app/admin/dashboard/page.tsx
+// app/admin/page.tsx
 // Admin dashboard (UI only, mock data)
 
 
@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 /* ---------- Mock data (later this comes from Laravel) ---------- */
 
 const NAV = [
-  { label: "Dashboard", href: "/admin/dashboard", icon: "📊" },
+  { label: "Dashboard", href: "/admin", icon: "📊" },
   { label: "Movies", href: "/admin/movies", icon: "🎬" },
   { label: "Showtimes", href: "/admin/showtimes", icon: "🕒" },
   { label: "Seats", href: "/admin/seats", icon: "💺" },
@@ -29,7 +29,7 @@ const STATS = [
   { label: "Today's bookings", value: "48", icon: "🎟️" },
   { label: "Today's revenue", value: "$312", icon: "💵" },
   { label: "Movies showing", value: "8", icon: "🎬" },
-  { label: "Seats sold", value: "126", icon: "💺" },
+  { label: "Seats sold", valuchae: "126", icon: "💺" },
 ];
 
 type Status = "Paid" | "Pending" | "Cancelled";
@@ -72,7 +72,6 @@ export default function AdminDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [adminData, setAdminData] = useState(null);
-  const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -89,7 +88,7 @@ export default function AdminDashboard() {
       }
       try {
         const response = await fetch(
-            `${process.env.NEXT_PUBLIC_ADMIN_API_URL}/dashboard`,
+            `${process.env.NEXT_PUBLIC_API_URL}/admin/dashboard`,
             {
               method: "GET",
               headers: {
@@ -116,7 +115,7 @@ export default function AdminDashboard() {
 
         // OTHER THING?? ADD more if in the future 😩😩
         if(!response.ok){
-          throw new Error(`Server answered with error ${response.status}`);
+          throw new Error( "Something went wrong");
         }
 
         const data = await response.json();
@@ -125,7 +124,6 @@ export default function AdminDashboard() {
       }catch(error)
       {
         console.error(error);
-        setError(error instanceof Error ? error.message : "Something went wrong");
       }finally {
         setLoading(false);
       }
@@ -142,21 +140,18 @@ export default function AdminDashboard() {
     (b) => b.code.toLowerCase().includes(q) || b.customer.toLowerCase().includes(q)
   );
 
-  // Still asking Laravel, or being sent to another page
-  if (loading || (!adminData && !error)) {
-    return <p className="min-h-screen bg-[#0c0c0e] p-6 text-white">Checking permission...</p>;
+  if (loading) {
+    return <p>Checking permission...</p>;
   }
 
-  // The request failed: show why
-  if (!adminData) {
+  
+  // if (!adminData) {
+  //   return <p>Unable to load admin dashboard.</p>;
+  // }
+
+  if(!loading)
+  {
     return (
-      <p className="min-h-screen bg-[#0c0c0e] p-6 text-red-400">
-        Unable to load admin dashboard: {error}
-      </p>
-    );
-  }
-
-  return (
     <div className="min-h-screen bg-[#0c0c0e] text-white">
       {/* Dark layer behind the menu on phones */}
       {menuOpen && (
@@ -308,4 +303,6 @@ export default function AdminDashboard() {
       </main>
     </div>
   );
+  }
+
 }
