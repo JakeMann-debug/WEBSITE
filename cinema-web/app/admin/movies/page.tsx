@@ -1,166 +1,152 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import Image from "next/image";
+// app/admin/movies/page.tsx
+// Admin: search a movie on TMDB, then add it to our database
+
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-type TmdbMovie = {
-  id: number;
-  title: string;
-  poster_path: string | null;
-  release_date?: string;
-  vote_average: number;
-  added: boolean;
-};
+const API = process.env.NEXT_PUBLIC_ADMIN_API_URL;
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+// One movie from the search result
+type Result = {
+  id?: number;
+  tmdb_id?: number;
+  title: string;
+  release_date?: string | null;
+  poster_url?: string | null;
+  poster_path?: string | null;
+};
 
 export default function AdminMoviesPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [searched, setSearched] = useState("");
-  const [movies, setMovies] = useState<TmdbMovie[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState<number[]>([]);
-  const [error, setError] = useState("");
+  const [movies, setMovies] = useState<Result[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [addingId, setAddingId] = useState<number | null>(null);
+  const [addedIds, setAddedIds] = useState<number[]>([]);
+  const [message, setMessage] = useState("");
 
-  // fetch() with the login token; sends non-admins away
-  const adminFetch = useCallback(
-    async (path: string, options: RequestInit = {}) => {
-      const token = localStorage.getItem("auth_token");
-      if (!token) {
-        router.replace("/login");
-        throw new Error("Please sign in");
-      }
-
-      const res = await fetch(`${API}/admin${path}`, {
-        ...options,
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (res.status === 401) {
-        localStorage.removeItem("auth_token");
-        router.replace("/login");
-      }
-      if (res.status === 403) router.replace("/");
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-
-      return res.json();
-    },
-    [router]
-  );
-
+  // Not logged in? Go to login
   useEffect(() => {
-    let ignore = false; // drop the answer of an older search
+    if (!localStorage.getItem("auth_token")) router.replace("/login");
+  }, [router]);
 
-    adminFetch(`/movies/search?query=${encodeURIComponent(searched)}`)
-      .then((data: TmdbMovie[]) => {
-        if (!ignore) setMovies(data);
-      })
-      .catch((err: Error) => {
-        if (!ignore) setError(err.message);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+  // One helper for both requests: adds the token and checks errors
+  async function callApi(path: string, options: RequestInit = {}) {
+    const res = await fetch(`${API}${path}`, {
+      ...options,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
+      },
+    });
 
-    return () => {
-      ignore = true;
-    };
-  }, [searched, adminFetch]);
+    if (res.status === 401) {
+      localStorage.removeItem("auth_token");
+      router.replace("/login");
+    }
+    if (res.status === 403) router.replace("/");
 
-  function handleSearch(e: FormEvent) {
-    e.preventDefault();
-    const next = query.trim();
-    if (next === searched) return;
-    setLoading(true);
-    setError("");
-    setMovies([]);
-    setSearched(next);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.message || `Server error ${res.status}`);
+    return data;
   }
 
-  async function addMovie(id: number) {
-    setAdding((ids) => [...ids, id]);
-    setError("");
+  // Search button
+  async function handleSearch(e: FormEvent) {
+    e.preventDefault(); // don't reload the page
+    if (!query.trim()) return;
+
+    setSearching(true);
+    setMessage("");
     try {
-      await adminFetch("/movies", {
-        method: "POST",
-        body: JSON.stringify({ tmdb_id: id }),
-      });
-      setMovies((list) => list.map((m) => (m.id === id ? { ...m, added: true } : m)));
+      const data = await callApi(`/movies/search?query=${encodeURIComponent(query.trim())}`);
+      const list: Result[] = Array.isArray(data) ? data : data?.results ?? data?.data ?? [];
+      setMovies(list);
+      if (list.length === 0) setMessage("No movies found.");
     } catch (err) {
-      setError((err as Error).message);
+      setMessage(err instanceof Error ? err.message : "Search failed");
     } finally {
-      setAdding((ids) => ids.filter((x) => x !== id));
+      setSearching(false);
+    }
+  }
+
+  // Add button
+  async function handleAdd(tmdbId: number, title: string) {
+    setAddingId(tmdbId);
+    setMessage("");
+    try {
+      await callApi("/movies/store", {
+        method: "POST",
+        body: JSON.stringify({ tmdb_id: tmdbId }),
+      });
+      setAddedIds((ids) => [...ids, tmdbId]);
+      setMessage(`"${title}" was added.`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not add the movie");
+    } finally {
+      setAddingId(null);
     }
   }
 
   return (
     <main className="min-h-screen bg-[#0c0c0e] p-4 text-white sm:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <Link href="/admin/dashboard" className="text-sm text-white/40 hover:text-white">
-          ← Dashboard
-        </Link>
-        <h1 className="text-2xl font-semibold">Add movies</h1>
+      <Link href="/admin/dashboard" className="text-sm text-white/40 hover:text-white">
+        ← Back to dashboard
+      </Link>
+      <h1 className="mb-6 mt-3 text-2xl font-semibold">Add movie</h1>
 
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            maxLength={100}
-            placeholder="Search TMDB by title (leave empty for now playing)"
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm outline-none focus:border-orange-400/60"
-          />
-          <button className="rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 px-5 text-sm font-semibold text-black">
-            Search
-          </button>
-        </form>
+      <form onSubmit={handleSearch} className="flex max-w-xl gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Movie name, for example Dune"
+          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none focus:border-orange-400/60"
+        />
+        <button
+          type="submit"
+          disabled={searching}
+          className="rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 px-5 text-sm font-semibold text-black disabled:opacity-60"
+        >
+          {searching ? "Searching..." : "Search"}
+        </button>
+      </form>
 
-        <h2 className="text-sm text-white/50">
-          {searched ? `Results for “${searched}”` : "Now playing"}
-        </h2>
+      {message && <p className="mt-4 text-sm text-orange-300">{message}</p>}
 
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-        {loading && <p className="text-sm text-white/50">Loading…</p>}
-        {!loading && !error && movies.length === 0 && (
-          <p className="text-sm text-white/50">No movies found.</p>
-        )}
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">
+        {movies.map((m) => {
+          const tmdbId = m.tmdb_id ?? m.id ?? 0;
+          const poster =
+            m.poster_url ?? (m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : null);
+          const added = addedIds.includes(tmdbId);
 
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {movies.map((m) => (
-            <li key={m.id} className="flex flex-col rounded-xl border border-white/10 bg-[#141418] p-3">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-white/5">
-                {m.poster_path && (
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w500${m.poster_path}`}
-                    alt={m.title}
-                    fill
-                    sizes="(min-width: 1024px) 20vw, 50vw"
-                    className="object-cover"
-                  />
-                )}
-              </div>
-              <p className="mt-3 text-sm font-medium">{m.title}</p>
-              <p className="mb-3 text-xs text-white/40">
-                {m.release_date?.slice(0, 4) || "No date"} · ★ {m.vote_average.toFixed(1)}
-              </p>
+          return (
+            <div key={tmdbId} className="flex flex-col rounded-2xl border border-white/10 bg-[#141418] p-3">
+              {poster ? (
+                <img src={poster} alt={m.title} className="aspect-[2/3] w-full rounded-lg object-cover" />
+              ) : (
+                <div className="flex aspect-[2/3] items-center justify-center rounded-lg bg-white/5 text-xs text-white/30">
+                  No poster
+                </div>
+              )}
+              <p className="mt-2 truncate text-sm font-medium">{m.title}</p>
+              <p className="text-xs text-white/40">{m.release_date?.slice(0, 4) || "—"}</p>
               <button
                 type="button"
-                onClick={() => addMovie(m.id)}
-                disabled={m.added || adding.includes(m.id)}
-                className="mt-auto rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 py-2 text-xs font-semibold text-black disabled:bg-none disabled:bg-white/10 disabled:text-white/50"
+                onClick={() => handleAdd(tmdbId, m.title)}
+                disabled={added || addingId !== null}
+                className="mt-3 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 py-2 text-xs font-semibold text-black disabled:opacity-50"
               >
-                {m.added ? "Added ✓" : adding.includes(m.id) ? "Adding…" : "Add"}
+                {added ? "Added ✓" : addingId === tmdbId ? "Adding..." : "+ Add"}
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          );
+        })}
       </div>
     </main>
   );

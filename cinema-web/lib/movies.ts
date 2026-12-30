@@ -1,6 +1,4 @@
-// lib/movies.ts
-// Shared mock data for movie pages. Replace with your API / database later.
-// Put images in /public/posters/<slug>.jpg and /public/backdrops/<slug>.jpg
+// file tuk jorl te ignore tv 🗿🗿🗿
 import data from "./get_movies.json";
 export type Format = "2D" | "3D";
 

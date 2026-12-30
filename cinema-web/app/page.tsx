@@ -61,13 +61,10 @@ export default function HomePage() {
   const [tab, setTab] = useState<"now" | "soon">("now");
   const [cinemaFilter, setCinemaFilter] = useState(CINEMAS[0]);
   const [lang, setLang] = useState<"EN" | "KH">("EN");
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [user, setUser] = useState<{ name: string; email: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [apiMovies, setApiMovies] = useState<Movie[]>([]);
-
-
 useEffect(() => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("auth_token");
   if (!token) return;
 
   fetch(`${process.env.NEXT_PUBLIC_API_URL}/user`, {
@@ -79,8 +76,8 @@ useEffect(() => {
 }, []);
 
 const handleLogout = () => {
-  const token = localStorage.getItem("token");
-  localStorage.removeItem("token");
+  const token = localStorage.getItem("auth_token");
+  localStorage.removeItem("auth_token");
   setUser(null);
 
   if (token) {
@@ -275,9 +272,16 @@ const handleLogout = () => {
                   </button>
 
                   {accountOpen && (
+                    
                     <div className="absolute right-0 mt-2 w-44 rounded-xl border border-white/10 bg-[#141418] p-1.5 shadow-xl">
+                      {user.role === "admin" && (
+                        <Link href="/admin/dashboard" className="block rounded-lg px-3 py-2 text-sm text-orange-400 hover:bg-white/5">
+                          Admin Dashboard
+                        </Link>
+                      )}
                       <Link href="/my-tickets" className="block rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/5">
                         My Tickets
+                        
                       </Link>
                       <button
                         type="button"

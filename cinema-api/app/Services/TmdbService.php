@@ -41,7 +41,7 @@ class TmdbService
         ->first(fn ($v) => $v['site'] === 'YouTube' && $v['type'] === 'Trailer');
 
         return \App\Models\Movie::updateOrCreate(
-            ['imdb_id' => $d['id']],
+            ['tmdb_id' => $d['id']],
             [
                 'title'         => $d['title'],
                 'overview'      => $d['overview'],
