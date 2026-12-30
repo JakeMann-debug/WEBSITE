@@ -71,9 +71,9 @@ export default function LoginPage() {
 
       localStorage.setItem("auth_token", data.token);
 
-      setSuccess("Login successfull! Welcome! "+data.name);
+      setSuccess("Login successfull! Welcome! "+data.user.name);
 
-      console.log( "logged user in." ,data.name);
+      console.log( "logged user in." ,data.user.name);
 
       // redirect after login
       // router.push("/");

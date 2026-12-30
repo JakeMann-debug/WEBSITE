@@ -56,8 +56,9 @@ export default function RegisterPage() {
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) return;
-    setLoading(true);
+
     setServerError("");
+    setLoading(true);
 try {
   const data = await apiPost("/register", {
     name: form.fullName,
@@ -66,11 +67,10 @@ try {
     password: form.password,
     password_confirmation: form.confirmPassword,
   });
-  localStorage.setItem("token", data.token);
+  localStorage.setItem("auth_token", data.token);
   setSuccess(true);
 } catch (err) {
   setServerError(err instanceof Error ? err.message : "Something went wrong");
-  console.error(err);
 } finally {
   setLoading(false);
 }
@@ -212,7 +212,9 @@ try {
               </label>
               {errors.agree && <p className="mt-1.5 text-xs text-red-400">{errors.agree}</p>}
             </div>
+
             {serverError && <p className="text-sm text-red-400">{serverError}</p>}
+
             <button
               type="submit"
               disabled={loading}
