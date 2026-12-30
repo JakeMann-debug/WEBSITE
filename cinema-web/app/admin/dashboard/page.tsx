@@ -88,7 +88,7 @@ export default function AdminDashboard() {
       }
       try {
         const response = await fetch(
-            `${process.env.NEXT_ADMIN_API_URL}/dashboard`,
+            `${process.env.NEXT_PUBLIC_API_URL}/admin/dashboard`,
             {
               method: "GET",
               headers: {
@@ -304,5 +304,4 @@ export default function AdminDashboard() {
     </div>
   );
   }
-  
 }
